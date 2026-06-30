@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Document</title>
+</head>
+<body>
+    <!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>نظام إدارة بيانات المستخدمين (CRUD)</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+</head>
+<body class="bg-gray-100 font-sans p-4 md:p-8">
+
+    <div class="max-w-5xl mx-auto">
+        <h1 class="text-3xl font-bold text-center text-gray-800 mb-8">نظام إدارة بيانات المستخدمين</h1>
+
+        <div id="alertContainer" class="fixed top-5 left-5 z-50 flex flex-col gap-2"></div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            <div class="bg-white p-6 rounded-lg shadow-md h-fit">
+                <h2 id="formTitle" class="text-xl font-semibold text-gray-700 mb-4 border-b pb-2">إضافة مستخدم جديد</h2>
+                
+                <form id="userForm" novalidate>
+                    <div class="mb-4">
+                        <label class="block text-gray-600 text-sm font-medium mb-1">الاسم</label>
+                        <input type="text" id="username" class="w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 transition duration-200">
+                        <span id="nameError" class="text-red-500 text-xs hidden mt-1"></span>
+                    </div>
+
+                    <div class="mb-4">
+                        <label class="block text-gray-600 text-sm font-medium mb-1">العمر</label>
+                        <input type="number" id="userage" class="w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 transition duration-200">
+                        <span id="ageError" class="text-red-500 text-xs hidden mt-1"></span>
+                    </div>
+
+                    <div class="mb-6">
+                        <label class="block text-gray-600 text-sm font-medium mb-1">البريد الإلكتروني</label>
+                        <input type="email" id="useremail" class="w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 transition duration-200">
+                        <span id="emailError" class="text-red-500 text-xs hidden mt-1"></span>
+                    </div>
+
+                    <div class="flex gap-2">
+                        <button type="submit" id="submitBtn" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-medium py-2 px-4 rounded-md transition duration-200 cursor-pointer">إضافة</button>
+                        <button type="button" id="cancelBtn" class="hidden bg-gray-400 hover:bg-gray-500 text-white font-medium py-2 px-4 rounded-md transition duration-200 cursor-pointer">إلغاء</button>
+                    </div>
+                </form>
+            </div>
+
+            <div class="lg:col-span-2 bg-white p-6 rounded-lg shadow-md overflow-x-auto">
+                <h2 class="text-xl font-semibold text-gray-700 mb-4 border-b pb-2">المستخدمين المسجلين</h2>
+                
+                <table class="w-full text-right border-collapse">
+                    <thead>
+                        <tr class="bg-gray-50 text-gray-600 text-sm border-b">
+                            <th class="p-3">الاسم</th>
+                            <th class="p-3">العمر</th>
+                            <th class="p-3">البريد الإلكتروني</th>
+                            <th class="p-3 text-center">العمليات</th>
+                        </tr>
+                    </thead>
+                    <tbody id="userTableBody" class="text-gray-700 text-sm">
+                        </tbody>
+                </table>
+                
+                <div id="noDataMessage" class="text-center text-gray-400 py-8 hidden">لا يوجد مستخدمين مسجلين حالياً.</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- 1. تعريف العناصر (DOM Elements) ---
+        const userForm = document.getElementById('userForm');
+        const usernameInput = document.getElementById('username');
+        const userageInput = document.getElementById('userage');
+        const useremailInput = document.getElementById('useremail');
+        const submitBtn = document.getElementById('submitBtn');
+        const cancelBtn = document.getElementById('cancelBtn');
+        const formTitle = document.getElementById('formTitle');
+        const userTableBody = document.getElementById('userTableBody');
+        const noDataMessage = document.getElementById('noDataMessage');
+        const alertContainer = document.getElementById('alertContainer');
+
+        // --- 2. حالة التطبيق (State) ---
+        let users = JSON.parse(localStorage.getItem('users')) || [];
+        let editId = null; // يحفظ الـ id الخاص بالمستخدم الذي يتم تعديله حالياً
+
+        // --- 3. وظائف التحقق من البيانات (Validation) ---
+        function showError(input, errorSpan, message) {
+            input.classList.add('border-red-500');
+            errorSpan.textContent = message;
+            errorSpan.classList.remove('hidden');
+        }
+
+        function clearError(input, errorSpan) {
+            input.classList.remove('border-red-500');
+            errorSpan.textContent = '';
+            errorSpan.classList.add('hidden');
+        }
+
+        function validateForm() {
+            let isValid = true;
+            const nameValue = usernameInput.value.trim();
+            const ageValue = userageInput.value.trim();
+            const emailValue = useremailInput.value.trim();
+            const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+            // التحقق من الاسم
+            if (nameValue === '') {
+                showError(usernameInput, document.getElementById('nameError'), 'هذا الحقل مطلوب، لا تتركه فارغاً.');
+                isValid = false;
+            } else if (nameValue.length < 3) {
+                showError(usernameInput, document.getElementById('nameError'), 'يجب أن يكون الاسم مكوناً من 3 أحرف على الأقل.');
+                isValid = false;
+            } else {
+                clearError(usernameInput, document.getElementById('nameError'));
+            }
+
+            // التحقق من العمر
+            if (ageValue === '') {
+                showError(userageInput, document.getElementById('ageError'), 'هذا الحقل مطلوب.');
+                isValid = false;
+            } else if (Number(ageValue) < 1 || Number(ageValue) > 120) {
+                showError(userageInput, document.getElementById('ageError'), 'يجب أن يكون العمر في النطاق المنطقي (من 1 إلى 120 سنة).');
+                isValid = false;
+            } else {
+                clearError(userageInput, document.getElementById('ageError'));
+            }
+
+            // التحقق من البريد الإلكتروني
+            if (emailValue === '') {
+                showError(useremailInput, document.getElementById('emailError'), 'هذا الحقل مطلوب.');
+                isValid = false;
+            } else if (!emailRegex.test(emailValue)) {
+                showError(useremailInput, document.getElementById('emailError'), 'صيغة البريد الإلكتروني غير صحيحة.');
+                isValid = false;
+            } else {
+                clearError(useremailInput, document.getElementById('emailError'));
+            }
+
+            return isValid;
+        }
+
+        // --- 4. التنبيهات المؤقتة (Alerts UX) ---
+        function showAlert(message, type = 'success') {
+            const alert = document.createElement('div');
+            const bgColor = type === 'success' ? 'bg-green-500' : 'bg-red-500';
+            alert.className = `${bgColor} text-white px-4 py-3 rounded-md shadow-lg transition-all duration-300 opacity-0 transform translate-x-[-20px] text-sm font-medium`;
+            alert.textContent = message;
+
+            alertContainer.appendChild(alert);
+
+            // تأثير الظهور
+            setTimeout(() => {
+                alert.classList.remove('opacity-0', 'translate-x-[-20px]');
+            }, 10);
+
+            // الاختفاء التلقائي بعد 3 ثوانٍ
+            setTimeout(() => {
+                alert.classList.add('opacity-0', 'translate-x-[-20px]');
+                setTimeout(() => alert.remove(), 300);
+            }, 3000);
+        }
+
+        // --- 5. عمليات الـ CRUD والـ LocalStorage ---
+        
+        // حفظ البيانات في المتصفح وتحديث الجدول
+        function saveAndRender() {
+            localStorage.setItem('users', JSON.stringify(users));
+            renderTable();
+        }
+
+        // عرض البيانات في الجدول (Read)
+        function renderTable() {
+            userTableBody.innerHTML = '';
+            
+            if (users.length === 0) {
+                noDataMessage.classList.remove('hidden');
+                return;
+            }
+            noDataMessage.classList.add('hidden');
+
+            users.forEach(user => {
+                const tr = document.createElement('tr');
+                tr.className = 'border-b hover:bg-gray-50 transition';
+                tr.innerHTML = `
+                    <td class="p-3">${user.name}</td>
+                    <td class="p-3">${user.age}</td>
+                    <td class="p-3 font-mono">${user.email}</td>
+                    <td class="p-3 text-center flex justify-center gap-2">
+                        <button onclick="editUser('${user.id}')" class="bg-yellow-500 hover:bg-yellow-600 text-white px-3 py-1 rounded text-xs transition cursor-pointer">تعديل</button>
+                        <button onclick="deleteUser('${user.id}')" class="bg-red-500 hover:bg-red-600 text-white px-3 py-1 rounded text-xs transition cursor-pointer">حذف</button>
+                    </td>
+                `;
+                userTableBody.appendChild(tr);
+            });
+        }
+
+        // معالجة إرسال النموذج (Create & Update)
+        userForm.addEventListener('submit', function(e) {
+            e.preventDefault();
+
+            if (!validateForm()) return; // إيقاف التنفيذ إذا كان هناك خطأ بالبيانات
+
+            if (editId === null) {
+                // عملية الإنشاء (Create)
+                const newUser = {
+                    id: Date.now().toString(), // توليد معرف فريد يعتمد على الوقت
+                    name: usernameInput.value.trim(),
+                    age: userageInput.value.trim(),
+                    email: useremailInput.value.trim()
+                };
+                users.push(newUser);
+                showAlert('تمت الإضافة بنجاح');
+            } else {
+                // عملية التعديل (Update)
+                users = users.map(user => {
+                    if (user.id === editId) {
+                        return {
+                            ...user,
+                            name: usernameInput.value.trim(),
+                            age: userageInput.value.trim(),
+                            email: useremailInput.value.trim()
+                        };
+                    }
+                    return user;
+                });
+                showAlert('تمت عملية التعديل بنجاح');
+                resetFormState();
+            }
+
+            userForm.reset();
+            saveAndRender();
+        });
+
+        // التحضير لتعديل البيانات (تغيير الزر والـ Form وتعبئة البيانات الحالية)
+        window.editUser = function(id) {
+            const userToEdit = users.find(user => user.id === id);
+            if (!userToEdit) return;
+
+            editId = id;
+            usernameInput.value = userToEdit.name;
+            userageInput.value = userToEdit.age;
+            useremailInput.value = userToEdit.email;
+
+            // تغيير حالة الواجهة إلى التعديل
+            formTitle.textContent = "تعديل بيانات المستخدم";
+            submitBtn.textContent = "Update";
+            submitBtn.className = "flex-1 bg-yellow-500 hover:bg-yellow-600 text-white font-medium py-2 px-4 rounded-md transition duration-200 cursor-pointer";
+            cancelBtn.classList.remove('hidden');
+
+            // تنظيف أي رسائل خطأ سابقة عند البدء بالتعديل
+            clearError(usernameInput, document.getElementById('nameError'));
+            clearError(userageInput, document.getElementById('ageError'));
+            clearError(useremailInput, document.getElementById('emailError'));
+        };
+
+        // حذف مستخدم (Delete)
+        window.deleteUser = function(id) {
+            if (confirm('هل أنت متأكد من رغبتك في حذف هذا المستخدم نهائياً؟')) {
+                users = users.filter(user => user.id !== id);
+                showAlert('تم الحذف بنجاح', 'danger');
+                
+                // إذا كان المستخدم المحذوف هو نفسه الذي يجري تعديله حالياً، يتم إعادة تعيين الفورم
+                if (editId === id) resetFormState();
+                
+                saveAndRender();
+            }
+        };
+
+        // إلغاء عملية التعديل والعودة للحالة الطبيعية
+        cancelBtn.addEventListener('click', () => {
+            userForm.reset();
+            resetFormState();
+        });
+
+        function resetFormState() {
+            editId = null;
+            formTitle.textContent = "إضافة مستخدم جديد";
+            submitBtn.textContent = "إضافة";
+            submitBtn.className = "flex-1 bg-blue-600 hover:bg-blue-700 text-white font-medium py-2 px-4 rounded-md transition duration-200 cursor-pointer";
+            cancelBtn.classList.add('hidden');
+            
+            clearError(usernameInput, document.getElementById('nameError'));
+            clearError(userageInput, document.getElementById('ageError'));
+            clearError(useremailInput, document.getElementById('emailError'));
+        }
+
+        // تشغيل البناء الأولي عند تحميل الصفحة
+        renderTable();
+    </script>
+</body>
+</html>
+</body>
+</html>
